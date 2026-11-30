@@ -10,6 +10,7 @@ from contextlib import nullcontext
 from db import connect, POSTGIS, init_dev
 from auth import current_user, allow
 from phase10 import router, ACTIVE
+from bangalore import router as bangalore_router
 UPLOAD_DIR=os.path.join(os.path.dirname(__file__),'uploads')
 os.makedirs(UPLOAD_DIR,exist_ok=True)
 init_dev()
@@ -34,6 +35,7 @@ def own_media(u,*names):
             c.execute('INSERT INTO media(name,user_id) VALUES(?,?)',(name,u['id']))
 app.add_middleware(CORSMiddleware,allow_origins=os.getenv('SMARTROAD_CORS','http://localhost:5173,http://127.0.0.1:5173').split(','),allow_methods=['GET','POST','PATCH'],allow_headers=['Authorization','Content-Type'])
 app.include_router(router)
+app.include_router(bangalore_router)
 class DamageIn(BaseModel):
     type:str='Pothole'; lat:float=Field(ge=-90,le=90); lon:float=Field(ge=-180,le=180); severity:str='Medium'; confidence:float=0.8; source:str='Camera'; image:Optional[str]=None; depth:Optional[float]=None; lane:Optional[str]=None; note:Optional[str]=None; accuracy:Optional[float]=Field(default=None,ge=0); address:Optional[str]=None
 class StatusIn(BaseModel): status:str
@@ -51,7 +53,7 @@ def add_damage(data, connection=None):
         if POSTGIS:
             row=c.execute("SELECT * FROM damage WHERE status!='Fixed' AND ST_DWithin(geog,ST_SetSRID(ST_MakePoint(?,?),4326)::geography,10) ORDER BY ST_Distance(geog,ST_SetSRID(ST_MakePoint(?,?),4326)::geography)",(data.lon,data.lat,data.lon,data.lat)).fetchall()
         else:
-            row=sorted(c.execute("SELECT * FROM damage WHERE status!='Fixed'").fetchall(),key=lambda r:dist(data.lat,data.lon,r['lat'],r['lon']))
+            row=sorted(c.execute("SELECT * FROM damage WHERE status!='Fixed' AND (lane IS NULL OR lane!='Bangalore dataset')").fetchall(),key=lambda r:dist(data.lat,data.lon,r['lat'],r['lon']))
         def observe(id_):
             c.execute('INSERT INTO observations(damage_id,lat,lon,severity,confidence,source,accuracy,address,created) VALUES(?,?,?,?,?,?,?,?,?)',(id_,data.lat,data.lon,data.severity,data.confidence,data.source,data.accuracy,data.address,now))
         for r in row:
@@ -65,6 +67,75 @@ def add_damage(data, connection=None):
 @app.get('/api/health')
 def health(): return {'status':'ok','app':'SmartRoad AI','version':'3.0','database':'PostgreSQL/PostGIS' if POSTGIS else 'SQLite development'}
 
+@app.get('/api/heatmap')
+def get_heatmap(u=Depends(manager)):
+    """
+    Return active, non-demo pothole records for the existing
+    Leaflet heatmap.
+
+    Historical area-level records use their imported count.
+    Live GPS records retain their recorded coordinates.
+    """
+
+    with connect() as c:
+        rows = c.execute("""
+            SELECT
+                id,
+                type,
+                lat,
+                lon,
+                severity,
+                status,
+                source,
+                count,
+                lane
+            FROM damage
+            WHERE status != 'Fixed'
+              AND source != 'Demo'
+              AND lat IS NOT NULL
+              AND lon IS NOT NULL
+        """).fetchall()
+
+    points = []
+
+    severity_weights = {
+        'Low': 1,
+        'Medium': 2,
+        'High': 3,
+        'Unknown': 1
+    }
+
+    for row in rows:
+        item = dict(row)
+
+        record_count = max(1, int(item.get('count') or 1))
+        severity_weight = severity_weights.get(
+            item.get('severity'), 1
+        )
+
+        # Historical imported records represent multiple reports
+        # at one approximate area reference point.
+        if item.get('source') == 'Bangalore_Area_Dataset':
+            weight = record_count
+        else:
+            # Live GPS records are weighted by severity and
+            # repeat detections.
+            weight = record_count * severity_weight
+
+        points.append({
+            'id': item['id'],
+            'lat': float(item['lat']),
+            'lon': float(item['lon']),
+            'weight': float(weight),
+            'count': record_count,
+            'severity': item.get('severity'),
+            'source': item.get('source'),
+            'area': item.get('lane'),
+            'type': item.get('type')
+        })
+
+    return points
+
 @app.get('/api/model-status')
 def model_status(u=Depends(scanner)):
     from model_utils import load_model
@@ -75,7 +146,7 @@ def model_status(u=Depends(scanner)):
         return {'ready':False,'message':'Model could not be loaded. Check weights and dependencies.'}
 @app.get('/api/damage')
 def all_damage(u=Depends(manager)):
-    with connect() as c: return [dict(r) for r in c.execute('SELECT id,type,lat,lon,severity,confidence,source,image,status,count,created,updated,depth,lane FROM damage ORDER BY updated DESC')]
+    with connect() as c: return [dict(r) for r in c.execute('SELECT id,type,lat,lon,severity,confidence,source,image,status,count,created,updated,depth,lane FROM damage WHERE (lane IS NULL OR lane!=\'Bangalore dataset\') ORDER BY updated DESC')]
 @app.get('/api/damage/{id}/observations')
 def observations(id:int,u=Depends(manager)):
     with connect() as c: return [dict(r) for r in c.execute('SELECT * FROM observations WHERE damage_id=? ORDER BY created DESC',(id,))]
@@ -97,7 +168,7 @@ def report_history(u=Depends(manager)):
     with connect() as c: return [dict(x) for x in c.execute('SELECT reports.*,damage.type,damage.lat,damage.lon,damage.severity,damage.status FROM reports LEFT JOIN damage ON damage.id=reports.damage_id ORDER BY reports.created DESC')]
 @app.get('/api/analytics')
 def analytics(u=Depends(manager)):
-    with connect() as c: rows=c.execute('SELECT * FROM damage').fetchall()
+    with connect() as c: rows=c.execute("SELECT * FROM damage WHERE (lane IS NULL OR lane!='Bangalore dataset')").fetchall()
     return {'total':len(rows),'active':sum(r['status']!='Fixed' for r in rows),'high':sum(r['severity']=='High' and r['status']!='Fixed' for r in rows),'fixed':sum(r['status']=='Fixed' for r in rows),'types':{t:sum(r['type']==t for r in rows) for t in ['Pothole','Longitudinal Crack','Transverse Crack','Alligator Crack','Other']},'statuses':{s:sum(r['status']==s for r in rows) for s in ['Reported','Verified','Assigned','In Progress','Awaiting Verification','Fixed']}}
 def maintenance_risk(r, history, now):
     levels={'Low':1,'Medium':2,'High':3}
@@ -124,7 +195,7 @@ def maintenance_risk(r, history, now):
 @app.get('/api/predictions')
 def predictions(u=Depends(manager)):
     with connect() as c:
-        rows=c.execute("SELECT * FROM damage WHERE status!='Fixed'").fetchall()
+        rows=c.execute("SELECT * FROM damage WHERE status!='Fixed' AND (lane IS NULL OR lane!='Bangalore dataset')").fetchall()
         histories={}
         for o in c.execute('SELECT * FROM observations ORDER BY created'):
             histories.setdefault(o['damage_id'],[]).append(o)

@@ -350,3 +350,23 @@ kbd{font:600 11px var(--body);border:1px solid var(--line);border-bottom-width:2
  .car,.car-sway,.taillight{animation:none!important}
  .authshell>.scene .pit.a{transform:translateY(1100px)}.authshell>.scene .pit.b{transform:translateY(1700px)}
 }
+
+/* ---- Overview: historical complaint layer ---- */
+.cc-legend{grid-column:2;grid-row:2;align-self:end;justify-self:center;width:min(420px,100%);padding:10px 14px;border-radius:14px;display:grid;gap:7px;pointer-events:auto;animation:rowin .4s var(--ease)}
+.cc-legend .lg-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.cc-legend .lg-head span{font-size:12px;opacity:.75}
+.cc-legend small{font-size:11px;opacity:.7;line-height:1.35}
+.cc-legend .lg-bands{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px}
+.cc-legend .lg-bands span{display:inline-flex;align-items:center;gap:5px}
+.cc-legend .lg-bands i{width:14px;height:9px;border-radius:2px}
+.cc-legend .lg-ramp{display:flex;align-items:center;gap:8px;font-size:11px}
+.cc-legend .lg-ramp i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#3b82f6,#22c55e,#facc15,#f97316,#ef4444)}
+.cc-legend .lg-err{margin:0;font-size:12px;color:#f59e0b}.cc-legend .lg-note{margin:0;font-size:12px}
+.cc.focus .cc-legend{opacity:1}
+@media(max-width:980px){.cc-legend{width:100%}}
+
+/* ---- Overview: Bangalore dataset mode ---- */
+.cc-dsnote{grid-column:2;grid-row:2;align-self:start;justify-self:center;max-width:440px;padding:9px 14px;border-radius:12px;display:grid;gap:3px;font-size:12px;pointer-events:auto;animation:rowin .4s var(--ease)}
+.cc-dsnote span{opacity:.75;line-height:1.35}
+.sim-note{margin:6px 0 0;font-size:12px;opacity:.75}
+@media(max-width:980px){.cc-dsnote{max-width:none}}

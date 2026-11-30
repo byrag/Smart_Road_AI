@@ -1,4 +1,4 @@
-import React,{useEffect,useState,useRef} from 'react';import{createRoot}from'react-dom/client';import{MapContainer,TileLayer,Marker,Popup,CircleMarker,useMapEvents,useMap}from'react-leaflet';import L from'leaflet';import{Activity,AlertTriangle,CheckCircle,MapPin,Plus,RefreshCw,Shield,TrendingUp,Upload,Construction,Camera,Download,Wrench,Layers,Users,ClipboardList,Navigation,ScanLine,LogOut,Check,Download as DownloadIcon,Sun,Moon,RefreshCw as RefreshIcon}from'lucide-react';import'leaflet/dist/leaflet.css';import'./style.css';import'./command.css';import'./complaintDensity.css';
+import React,{useMemo,useEffect,useState,useRef} from 'react';import{createRoot}from'react-dom/client';import{MapContainer,TileLayer,Marker,Popup,CircleMarker,useMapEvents,useMap}from'react-leaflet';import L from'leaflet';import{Activity,AlertTriangle,CheckCircle,MapPin,Plus,RefreshCw,Shield,TrendingUp,Upload,Construction,Camera,Download,Wrench,Layers,Users,ClipboardList,Navigation,ScanLine,LogOut,Check,Download as DownloadIcon,Sun,Moon,RefreshCw as RefreshIcon}from'lucide-react';import'leaflet/dist/leaflet.css';import'./style.css';import'./command.css';import'./complaintDensity.css';
 import {API,apiFetch,request,setToken,Auth,Driver,Citizen,RepairPortal,GeoAnalytics,AdminUsers,ProtectedMedia} from './portals.jsx';
 import VideoWarnings from './VideoWarnings.jsx';
 import {Segmented,Dropzone,CountUp,Pipeline} from './ui.jsx';
@@ -11,6 +11,7 @@ const BLURBS={'Overview':'Every report, repair and hotspot on one live map.','Ro
 const NAV_ICONS={'Overview':Activity,'Road Map':MapPin,'Maintenance':Wrench,'Predictions':TrendingUp,'AI Scan':ScanLine,'Geospatial Analytics':Layers,'Users':Users,'Citizen Reports':ClipboardList,'Driver Safety':Navigation};
 function Workspace({user,onLogout}){
  const [rows,setRows]=useState([]),[stats,setStats]=useState({}),[pred,setPred]=useState([]),[tab,setTab]=useState('Overview'),[loading,setLoading]=useState(false),[msg,setMsg]=useState('');
+ const appRows=useMemo(()=>rows.filter(r=>r.lane!=='Bangalore dataset'),[rows]); // seeded Bangalore dataset is shown on the Overview only
  const [form,setForm]=useState({type:'Pothole',lat:'',lon:'',severity:'Medium',note:'',reporter:'Community member'});
  const [statusFilter,setStatusFilter]=useState(null),[lastSync,setLastSync]=useState(null),[palette,setPalette]=useState(false);
  const [theme,setTheme]=useState(()=>{try{return localStorage.getItem('sr-theme')||'dark'}catch{return 'dark'}});
@@ -30,7 +31,7 @@ function Workspace({user,onLogout}){
  const actions=[
   ...nav.map(n=>({label:n,hint:'Go to page',icon:NAV_ICONS[n]||Activity,run:()=>setTab(n)})),
   {label:theme==='dark'?'Switch to light theme':'Switch to dark theme',hint:'Appearance',icon:theme==='dark'?Sun:Moon,run:toggleTheme},
-  ...(manager?[{label:'Refresh data',hint:'Action',icon:RefreshIcon,run:refresh},{label:'Export reports as CSV',hint:'Action',icon:DownloadIcon,run:()=>exportCSV(rows)},{label:'Load demo data',hint:'Action',icon:Plus,run:seed}]:[]),
+  ...(manager?[{label:'Refresh data',hint:'Action',icon:RefreshIcon,run:refresh},{label:'Export reports as CSV',hint:'Action',icon:DownloadIcon,run:()=>exportCSV(appRows)},{label:'Load demo data',hint:'Action',icon:Plus,run:seed}]:[]),
   {label:'Sign out',hint:'Account',icon:LogOut,run:onLogout}];
  return <div className="app">
   <aside className="sidebar rail">
@@ -47,15 +48,15 @@ function Workspace({user,onLogout}){
    {msg&&<div className="toast" role="status" onClick={()=>setMsg('')} key={msg}><Check size={18}/><span>{msg}</span></div>}
    <div className={'view '+(full?'view-full':'page')} key={tab}>
     {manager&&tab==='Overview'&&<CommandCenter rows={rows} stats={stats} statusFilter={statusFilter} setStatusFilter={setStatusFilter} setTab={setTab} History={History} Table={Table}/>}
-    {manager&&tab==='Road Map'&&<RoadMapView rows={rows} setTab={setTab} History={History}/>}
+    {manager&&tab==='Road Map'&&<RoadMapView rows={appRows} setTab={setTab} History={History}/>}
     {tab==='Citizen Reports'&&['Citizen','Admin'].includes(user.role)&&<Citizen LocationPicker={LocationPicker} validLocation={validLocation} setMsg={setMsg}/>}
     {tab==='Driver Safety'&&user.role==='Driver'&&<div className="cols2"><section className='panel'><PanelTitle title='Live camera hazard warnings' subtitle='Camera and GPS alerts can operate together'/><AIScan form={form} setForm={setForm} setMsg={setMsg} refresh={refresh} canRegister={false} cameraOnly/></section><div className="stack"><Driver setMsg={setMsg}/></div></div>}
-    {tab==='Maintenance'&&manager&&<RepairPortal rows={rows} refresh={refresh} setMsg={setMsg} user={user}/>}
+    {tab==='Maintenance'&&manager&&<RepairPortal rows={appRows} refresh={refresh} setMsg={setMsg} user={user}/>}
     {tab==='Geospatial Analytics'&&manager&&<GeoAnalytics setMsg={setMsg}/>}
     {tab==='Users'&&user.role==='Admin'&&<AdminUsers user={user} setMsg={setMsg}/>}
     {tab==='AI Scan'&&(manager||user.role==='Driver')&&<section className="panel"><PanelTitle title="AI road damage inspection" subtitle="Image, video and live camera segmentation"/><AIScan form={form} setForm={setForm} setMsg={setMsg} refresh={refresh} canRegister={manager}/></section>}
     {tab==='Predictions'&&manager&&<RiskDashboard pred={pred}/>}
-    {!full&&<footer><span>SmartRoad AI prototype</span>{manager&&<><button className="light" onClick={()=>exportCSV(rows)}><Download size={14}/> Export CSV</button><button className="light" onClick={seed}>Load demo data</button><span>Demo data uses approximate coordinates</span></>}</footer>}
+    {!full&&<footer><span>SmartRoad AI prototype</span>{manager&&<><button className="light" onClick={()=>exportCSV(appRows)}><Download size={14}/> Export CSV</button><button className="light" onClick={seed}>Load demo data</button><span>Demo data uses approximate coordinates</span></>}</footer>}
    </div>
   </main>
   <Palette open={palette} onClose={()=>setPalette(false)} items={actions}/>

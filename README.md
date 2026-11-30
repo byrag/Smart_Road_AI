@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # SmartRoad AI — Phase 10
 
 **Start here: [PHASE10_README.md](PHASE10_README.md)** for current setup, database migration, roles, features and test limitations. The following is retained historical project documentation; its older setup instructions are superseded.
@@ -32,3 +33,6 @@ Severity is an unvalidated image coverage proxy: low <1%, medium 1–<5%, high >
 
 ## Phase 4: verified dataset
 Open dataset_tools/SmartRoad_Training.ipynb in Google Colab, enable GPU, run cells in order and upload archive (5).zip. Extract smartroad_results.zip and copy best.pt to backend/best.pt. Restart backend. See dataset_tools/Dataset_Analysis.md. Validation only; no independent test. Dataset ZIP is not bundled.
+=======
+# SmartRoadAI
+>>>>>>> 30fead28225e43089ddaa8537f99f843723d13f5
