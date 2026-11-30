@@ -1,0 +1,11 @@
+{
+  "metrics/precision(B)": 0.7097054031053547,
+  "metrics/recall(B)": 0.6689752171427669,
+  "metrics/mAP50(B)": 0.7101887801280573,
+  "metrics/mAP50-95(B)": 0.4465552216852807,
+  "metrics/precision(M)": 0.7066711237121269,
+  "metrics/recall(M)": 0.7071642604738828,
+  "metrics/mAP50(M)": 0.7368020249613497,
+  "metrics/mAP50-95(M)": 0.42267634790916786,
+  "fitness": 0.8692315695944486
+}

@@ -1,0 +1,2 @@
+# Phase 5: trained model integration
+The supplied YOLOv8n-seg checkpoint is installed at backend/best.pt. No retraining is required. Follow README.md for startup. Model results are in model_results/. Training completed 50 epochs in 814.329 seconds. Validation mask mAP50: 0.736802; mask mAP50-95: 0.422676. Potholes only. No independent test set. Check /api/model-status and upload an unseen image. The checkpoint was copied, not executed or independently evaluated in this environment.
