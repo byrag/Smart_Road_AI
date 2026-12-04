@@ -26,15 +26,48 @@ def check_password(password,stored):
     return hmac.compare_digest(digest,actual)
 def token(user):
     now=int(time.time()); return jwt.encode({'sub':str(user['id']),'iat':now,'exp':now+3600,'iss':'smartroad'},SECRET,algorithm='HS256')
-def current_user(credentials:HTTPAuthorizationCredentials=Depends(bearer)):
+def current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
     try:
-        if not credentials: raise ValueError()
-        payload=jwt.decode(credentials.credentials,SECRET,algorithms=['HS256'],issuer='smartroad',options={'require':['exp','sub','iat','iss']})
-        uid=int(payload['sub'])
-    except (jwt.PyJWTError,ValueError,TypeError): raise HTTPException(401,'Sign in again.',headers={'WWW-Authenticate':'Bearer'})
-    with connect() as c: user=c.execute('SELECT id,email,role FROM users WHERE id=?',(uid,)).fetchone()
-    if not user or user['role'] not in ROLES: raise HTTPException(401,'Account unavailable.')
+        if not credentials:
+            raise ValueError()
+
+        payload = jwt.decode(
+            credentials.credentials,
+            SECRET,
+            algorithms=['HS256'],
+            issuer='smartroad',
+            options={'require': ['exp', 'sub', 'iat', 'iss']}
+        )
+
+        uid = int(payload['sub'])
+
+    except (jwt.PyJWTError, ValueError, TypeError):
+        raise HTTPException(
+            401,
+            'Sign in again.',
+            headers={'WWW-Authenticate': 'Bearer'}
+        )
+
+    with connect() as c:
+        user = c.execute(
+            'SELECT id, email, role, is_active FROM users WHERE id=?',
+            (uid,)
+        ).fetchone()
+
+    if not user:
+        raise HTTPException(401, 'Account not found.')
+
+    if not user['is_active']:
+        raise HTTPException(
+            403,
+            'Your account has been banned or deactivated. Contact the administrator.'
+        )
+
+    if user['role'] not in ROLES:
+        raise HTTPException(401, 'Account unavailable.')
+
     return dict(user)
+
 def allow(*roles):
     def guard(user=Depends(current_user)):
         if user['role'] not in roles: raise HTTPException(403,'Insufficient permissions.')

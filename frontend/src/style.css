@@ -383,3 +383,150 @@ footer .light{font-size:13px}
  .pit{transform:translateY(900px)}.pit-box,.pit-tag,.scene-voice{opacity:1}
  .toast::after{animation:none;width:0}
 }
+
+/* ============ Admin user management ============ */
+
+.admin-user-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 18px 0 22px;
+}
+
+.admin-user-stats > div {
+  padding: 15px;
+  background: #f6f8fb;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+
+.admin-user-stats small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.admin-user-stats strong {
+  display: block;
+  font: 600 30px var(--display);
+  margin-top: 4px;
+}
+
+.admin-user-table {
+  min-width: 720px;
+}
+
+.admin-user-table td {
+  vertical-align: middle;
+}
+
+.admin-user-table td select {
+  min-width: 115px;
+}
+
+.admin-account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-account-status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.admin-account-status.active {
+  background: #e0f6ec;
+  color: #12724a;
+}
+
+.admin-account-status.active::before {
+  background: #1fa971;
+}
+
+.admin-account-status.banned {
+  background: #ffe9e6;
+  color: #b52a18;
+}
+
+.admin-account-status.banned::before {
+  background: #d93a26;
+}
+
+.ban-button {
+  background: #fff0ec;
+  color: #b52a18;
+  border: 1px solid #f2c2b9;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.ban-button:hover:not(:disabled) {
+  background: #d93a26;
+  color: white;
+  border-color: #d93a26;
+}
+
+.ban-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+.admin-protected {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-user-note {
+  margin-top: 16px;
+}
+
+@media(max-width:650px) {
+  .admin-user-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Admin dashboard statistics colors */
+
+/* Total Users */
+.admin-user-stats > div:nth-child(1) strong {
+    color: #161b24 !important;
+}
+
+/* Active Accounts - GREEN */
+.admin-user-stats > div:nth-child(2) strong {
+    color: #16a34a !important;
+}
+
+/* Banned Accounts - RED */
+.admin-user-stats > div:nth-child(3) strong {
+    color: #dc2626 !important;
+}
+
+/* Make numbers bold and clearly visible */
+.admin-user-stats strong {
+    font-size: 34px !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+/* Optional: matching colored top borders */
+.admin-user-stats > div:nth-child(2) {
+    border-top: 4px solid #16a34a !important;
+}
+
+.admin-user-stats > div:nth-child(3) {
+    border-top: 4px solid #dc2626 !important;
+}
