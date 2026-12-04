@@ -33,7 +33,7 @@ def own_media(u,*names):
     with connect() as c:
         for name in names:
             c.execute('INSERT INTO media(name,user_id) VALUES(?,?)',(name,u['id']))
-app.add_middleware(CORSMiddleware,allow_origins=os.getenv('SMARTROAD_CORS','http://localhost:5173,http://127.0.0.1:5173').split(','),allow_methods=['GET','POST','PATCH'],allow_headers=['Authorization','Content-Type'])
+app.add_middleware(CORSMiddleware,allow_origins=os.getenv('SMARTROAD_CORS','http://localhost:5173,http://127.0.0.1:5173').split(','),allow_methods=['GET','POST','PATCH','DELETE'],allow_headers=['Authorization','Content-Type'])
 app.include_router(router)
 app.include_router(bangalore_router)
 class DamageIn(BaseModel):

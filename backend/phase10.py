@@ -21,17 +21,108 @@ def register(r:Registration):
     except IntegrityError: raise HTTPException(409,'Email already registered.')
     return {'access_token':token(u),'user':dict(u)}
 @router.post('/auth/login')
-def login(r:Credentials):
-    with connect() as c: u=c.execute('SELECT * FROM users WHERE email=?',(email_key(r.email),)).fetchone()
-    if not u or not check_password(r.password,u['password_hash']): raise HTTPException(401,'Invalid credentials.')
-    return {'access_token':token(u),'user':{k:u[k] for k in ('id','email','role')}}
+def login(r: Credentials):
+
+    with connect() as c:
+        u = c.execute(
+            'SELECT * FROM users WHERE email=?',
+            (email_key(r.email),)
+        ).fetchone()
+
+    if not u or not check_password(r.password, u['password_hash']):
+        raise HTTPException(401, 'Invalid email or password.')
+
+    if not u['is_active']:
+        raise HTTPException(
+            403,
+            'Your account has been banned. You cannot log in.'
+        )
+
+    return {
+        'access_token': token(u),
+        'user': {
+            'id': u['id'],
+            'email': u['email'],
+            'role': u['role']
+        }
+    }
 @router.get('/auth/me')
 def me(u=Depends(current_user)): return u
 class RoleIn(BaseModel): role:Literal['Driver','Citizen','Authority','Admin']
 @router.get('/users')
 def get_users(u=Depends(allow('Admin'))):
-    with connect() as c: return [dict(r) for r in c.execute('SELECT id,email,role FROM users ORDER BY id')]
-@router.patch('/users/{uid}')
+
+    with connect() as c:
+        users = c.execute(
+            """
+            SELECT id, email, role, is_active,
+                   deleted_at, deleted_by_email
+            FROM users
+            ORDER BY id
+            """
+        ).fetchall()
+
+    return [dict(user) for user in users]
+# =====================================================
+# ADMIN: DELETE / BAN USER
+# =====================================================
+
+@router.delete('/users/{uid}')
+def delete_user(uid: int, u=Depends(allow('Admin'))):
+
+    # Admin cannot delete their own account
+    if uid == u['id']:
+        raise HTTPException(
+            400,
+            'You cannot delete your own Admin account.'
+        )
+
+    with connect() as c:
+
+        # Check whether the target user exists
+        target = c.execute(
+            'SELECT id, email, role, is_active FROM users WHERE id=?',
+            (uid,)
+        ).fetchone()
+
+        if not target:
+            raise HTTPException(404, 'User not found.')
+
+        # Prevent removal of the last active Admin
+        if target['role'] == 'Admin' and target['is_active']:
+            admin_count = c.execute(
+                """
+                SELECT COUNT(*) AS total
+                FROM users
+                WHERE role='Admin' AND is_active=TRUE
+                """
+            ).fetchone()['total']
+
+            if admin_count <= 1:
+                raise HTTPException(
+                    400,
+                    'Cannot delete the last active Admin account.'
+                )
+
+        # Disable the account
+        c.execute(
+            """
+            UPDATE users
+            SET is_active=FALSE,
+                deleted_at=?,
+                deleted_by_email=?
+            WHERE id=?
+            """,
+            (time.time(), u['email'], uid)
+        )
+
+    return {
+        'message': 'User successfully banned.',
+        'user_id': uid,
+        'email': target['email'],
+        'is_active': False,
+        'deleted_by': u['email']
+    }
 def set_role(uid:int,r:RoleIn,u=Depends(allow('Admin'))):
     if uid==u['id']: raise HTTPException(400,'Cannot change your own role.')
     with connect() as c:

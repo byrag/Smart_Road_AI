@@ -90,4 +90,175 @@ export function RepairPortal({rows,refresh,setMsg,user}){const [repairs,setRepai
 function HeatLayer({points}){const map=useMap();useEffect(()=>{if(!points.length)return;let alive=true,layer;loadHeat().then(()=>{if(!alive)return;layer=L.heatLayer(points.map(p=>[p.lat,p.lon,Math.min(1,p.weight/10)]),{radius:30,blur:22,max:1}).addTo(map);map.fitBounds(points.map(p=>[p.lat,p.lon]),{maxZoom:14,padding:[30,30]})}).catch(e=>console.error('Heatmap plugin unavailable',e));return()=>{alive=false;if(layer)map.removeLayer(layer)}},[map,points]);return null}
 function ActiveGeoAnalytics({setMsg}){const [points,setPoints]=useState([]),[weather,setWeather]=useState(null),[pos,setPos]=useState([12.9716,77.5946]);async function load(){try{setPoints(await request('/heatmap'))}catch(e){setMsg(e.message)}}useEffect(()=>{load()},[]);return <><section className="panel"><h2>Geographical concentration</h2><p>Active non-demo reports grouped into spatial cells and weighted by severity. This is reporting density, not measured road risk.</p><button className="light" onClick={load}>Refresh heatmap</button><p>{points.length} cells · {points.reduce((n,p)=>n+p.count,0)} records</p><MapContainer center={pos} zoom={12} style={{height:420}}><BaseTiles/><HeatLayer points={points}/><Destination onPick={setPos}/><CircleMarker center={pos}/></MapContainer></section><section className="panel"><h2>Weather at selected map point</h2><p>{pos.map(n=>n.toFixed(5)).join(', ')}</p><button className="primary" onClick={async()=>{try{setWeather(await request(`/weather?lat=${pos[0]}&lon=${pos[1]}`))}catch(e){setWeather(null);setMsg(e.message)}}}>Get current weather</button><WeatherData data={weather}/></section></>}
 export function GeoAnalytics({setMsg}){const [source,setSource]=useState('complaints'),bw=useBangaloreWards();return <><section className="panel cd-switch"><div><h2>Geospatial analytics</h2><p>Historical complaint counts by ward, or live road damage records.</p></div><Segmented label="Geospatial data source" options={[['complaints','Complaint density (CSV)'],['active','Active road hazards']]} value={source} onChange={setSource}/></section>{source==='complaints'?<ComplaintDensity data={bw.wards} heat={bw.heat}/>:<ActiveGeoAnalytics setMsg={setMsg}/>}</>}
-export function AdminUsers({setMsg,user}){const [users,setUsers]=useState([]);async function load(){try{setUsers(await request('/users'))}catch(e){setMsg(e.message)}}useEffect(()=>{load()},[]);return <section className="panel"><h2>Account administration</h2><p>Only administrators can assign Authority or Admin access.</p>{users.map(u=><div key={u.id} className="damageitem"><b>{u.email}</b><select disabled={u.id===user.id} value={u.role} onChange={async e=>{try{await request('/users/'+u.id,json('PATCH',{role:e.target.value}));load()}catch(e){setMsg(e.message)}}}>{['Driver','Citizen','Authority','Admin'].map(r=><option key={r}>{r}</option>)}</select></div>)}</section>}
+export function AdminUsers({setMsg,user}) {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [banningId, setBanningId] = useState(null);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const data = await request('/users');
+      setUsers(data);
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function banUser(u) {
+    const confirmed = window.confirm(
+      `Are you sure you want to ban ${u.email}?\n\n` +
+      'This account will no longer be able to log in. ' +
+      'Its existing reports will be preserved.'
+    );
+
+    if (!confirmed) return;
+
+    setBanningId(u.id);
+
+    try {
+      const result = await request('/users/' + u.id, {
+        method: 'DELETE'
+      });
+
+      setMsg(result.message || 'User successfully banned.');
+      await load();
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBanningId(null);
+    }
+  }
+
+  async function changeRole(uid, role) {
+    try {
+      await request('/users/' + uid, json('PATCH', {role}));
+      setMsg('User role updated successfully.');
+      await load();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
+
+  const activeCount = users.filter(u => u.is_active !== false).length;
+  const bannedCount = users.filter(u => u.is_active === false).length;
+
+  return (
+    <section className="panel admin-users">
+      <div className="panelhead">
+        <div>
+          <h2>Account administration</h2>
+          <p>Manage user access, roles and account bans.</p>
+        </div>
+
+        <button className="light" onClick={load} disabled={loading}>
+          {loading ? 'Refreshing...' : 'Refresh users'}
+        </button>
+      </div>
+
+      <div className="admin-user-stats">
+        <div>
+          <small>Total users</small>
+          <strong>{users.length}</strong>
+        </div>
+        <div>
+          <small>Active accounts</small>
+          <strong>{activeCount}</strong>
+        </div>
+        <div>
+          <small>Banned accounts</small>
+          <strong>{bannedCount}</strong>
+        </div>
+      </div>
+
+      <div className="tablewrap">
+        <table className="admin-user-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Account status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {users.map(u => {
+              const active = u.is_active !== false;
+              const isSelf = u.id === user.id;
+              const isBanning = banningId === u.id;
+
+              return (
+                <tr key={u.id}>
+                  <td>#{u.id}</td>
+
+                  <td>
+                    <b>{u.email}</b>
+                    {isSelf && <small>Your account</small>}
+                  </td>
+
+                  <td>
+                    <select
+                      value={u.role}
+                      disabled={!active || isSelf}
+                      onChange={e => changeRole(u.id, e.target.value)}
+                    >
+                      {['Driver', 'Citizen', 'Authority', 'Admin'].map(r => (
+                        <option key={r} value={r}>{r}</option>
+                      ))}
+                    </select>
+                  </td>
+
+                  <td>
+                    <span className={
+                      'admin-account-status ' +
+                      (active ? 'active' : 'banned')
+                    }>
+                      {active ? 'Active' : 'Banned'}
+                    </span>
+                  </td>
+
+                  <td>
+                    {isSelf ? (
+                      <span className="admin-protected">
+                        Current Admin
+                      </span>
+                    ) : active ? (
+                      <button
+                        className="ban-button"
+                        disabled={isBanning}
+                        onClick={() => banUser(u)}
+                      >
+                        {isBanning ? 'Banning...' : 'Ban user'}
+                      </button>
+                    ) : (
+                      <span className="admin-protected">
+                        Account banned
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {!users.length && !loading && (
+        <p className="empty">No registered users found.</p>
+      )}
+
+      <p className="hint admin-user-note">
+        Banning disables login and preserves existing reports.
+        Your own Admin account cannot be banned from this page.
+      </p>
+    </section>
+  );
+}
